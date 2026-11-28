@@ -1,5 +1,7 @@
 # hit
 
+[![tests](https://github.com/viftode4/hit/actions/workflows/tests.yml/badge.svg)](https://github.com/viftode4/hit/actions/workflows/tests.yml)
+
 Agent-first command-line toolset for social media work, Instagram first. It
 reads an account through Instagram's official API, says what worked and why,
 looks at what works for others, prepares video, and publishes only what its
@@ -11,6 +13,36 @@ uv tool install .
 hit schema                    # every command
 hit doctor --human            # local production tools and exact setup commands
 ```
+
+### Try it in a minute, no account needed
+
+With `ffmpeg` on PATH:
+
+```sh
+hit check clip.mp4 --human              # does it meet Instagram's Reel requirements? (codec, size, fps, faststart...)
+hit render clip.mp4 --out reel.mp4 --text "hello"   # 1080x1920, 30 fps, H.264/AAC, faststart, burned-in label
+hit check reel.mp4 --human              # PASS
+```
+
+A typical phone or screen export fails only on `faststart`; `render` fixes
+that and the vertical frame in one step.
+
+### With your own Instagram account
+
+Reading insights, scouting other public accounts and publishing need a token
+from a Meta app using the Instagram API with Instagram Login (a professional,
+i.e. Business or Creator, account). Put it in the environment as
+`IG_ACCESS_TOKEN` or in `~/.config/hit/IG_ACCESS_TOKEN`, then:
+
+```sh
+hit sync --account YOUR_HANDLE --check      # confirms the token reaches the account; prints followers
+hit sync --account YOUR_HANDLE              # posts and their insights, stored locally
+hit audit --account YOUR_HANDLE --human     # what worked with non-followers and why
+hit scout account --account YOUR_HANDLE --target OTHER_PUBLIC_HANDLE   # what works for someone else
+```
+
+Publishing is gated: `hit queue add` then `hit queue approve --said "..."`
+records the owner's yes for that exact file and caption before `hit publish`.
 
 `hit doctor` reports which capabilities are ready, need setup, are partly
 installed, or are unavailable on this host. The JSON includes binary paths,
