@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171915">
+  <title>Hit Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/studio_fx.js" defer></script>
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/" aria-label="Hit Studio"><span>HIT</span> Studio</a>
+    <span class="header-detail">LOCAL REEL EDITOR</span>
+    <div class="top-actions">
+      <button id="show-exports" class="button quiet" type="button">Exports</button>
+      <button id="export" class="button primary" type="button" disabled>Export MP4 <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="library panel" aria-label="Source media">
+      <div class="panel-head">
+        <h2>Media</h2>
+        <label class="button small" id="import-label" for="media-picker"><span aria-hidden="true">+</span> Import</label>
+        <input class="visually-hidden" type="file" id="media-picker" accept="video/*,image/*,.mkv,.mov,.webm,.avif,.heic" multiple>
+      </div>
+      <div id="media-list" class="media-list"></div>
+      <section class="moments" aria-labelledby="moments-title">
+        <div class="panel-head">
+          <h2 id="moments-title">Motion peaks</h2>
+          <button class="button small" type="button" id="scan" disabled>Find</button>
+        </div>
+        <div id="moments-list" class="moments-list"></div>
+      </section>
+    </aside>
+
+    <section class="monitor" aria-label="Preview">
+      <div class="monitor-heading">
+        <span id="preview-label">SOURCE</span>
+        <button type="button" class="button small" id="bypass-fx" aria-pressed="false" hidden>Bypass FX</button>
+        <button type="button" class="button small" id="back-to-source" hidden>Back to edit</button>
+        <span>9 : 16</span>
+      </div>
+      <div class="preview-space">
+        <div class="screen" id="screen" data-fit="pad">
+          <img id="backdrop" alt="" hidden>
+          <video id="video" playsinline preload="metadata" hidden></video>
+          <img id="still" alt="" hidden>
+          <canvas id="shader-preview" aria-hidden="true" hidden></canvas>
+          <div id="preview-title" class="preview-title" hidden></div>
+          <div id="preview-sweep" class="preview-sweep" hidden></div>
+          <div id="empty-preview" class="empty-preview">Import media<br>to start cutting.</div>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" class="button icon" type="button" title="Play selection (Space)" aria-label="Play selection" disabled>▶</button>
+        <span id="play-position" class="time" aria-live="off">0.00</span>
+        <input type="range" id="scrub" aria-label="Source playhead" min="0" max="1" step="0.01" value="0" disabled>
+        <span id="play-duration" class="time" aria-live="off">0.00 s</span>
+      </div>
+      <p class="monitor-note" id="monitor-note" aria-live="polite">Source preview</p>
+    </section>
+
+    <aside class="inspector panel" aria-labelledby="inspector-title">
+      <div class="panel-head">
+        <h2 id="inspector-title">Shot</h2>
+        <span id="shot-mode" class="tag">SOURCE</span>
+      </div>
+      <p class="field-note" id="shot-source">Choose a source to set its range.</p>
+      <fieldset id="shot-controls" disabled>
+        <legend class="visually-hidden">Selected shot controls</legend>
+        <div id="video-controls">
+          <div class="time-fields">
+            <label>In <span class="unit">s</span><input id="in-time" type="number" min="0" step="0.01" value="0"></label>
+            <label>Out <span class="unit">s</span><input id="out-time" type="number" min="0" step="0.01" value="0"></label>
+          </div>
+          <div class="mark-fields">
+            <button type="button" id="mark-in" class="button small">Set In <kbd>I</kbd></button>
+            <button type="button" id="mark-out" class="button small">Set Out <kbd>O</kbd></button>
+          </div>
+        </div>
+        <div id="still-controls" hidden>
+          <label class="field">Duration <span class="unit">s</span><input id="still-time" type="number" min="3" max="12" step="1" value="4"></label>
+        </div>
+        <label class="field" for="fit">Framing</label>
+        <select id="fit">
+          <option value="pad">Keep full frame</option>
+          <option value="fill">Fill portrait crop</option>
+        </select>
+        <label class="field" for="title">On-screen title</label>
+        <input id="title" type="text" placeholder="Optional" maxlength="72" autocomplete="off">
+        <div id="effect-controls" hidden>
+          <label class="field" for="effect">Lens effect</label>
+          <select id="effect">
+            <option value="none">None</option>
+            <option value="prism">Prism</option>
+            <option value="glass">Liquid Glass</option>
+            <option value="impact">Impact Pulse</option>
+            <option value="light-sweep" id="light-option">Light sweep · Photos</option>
+          </select>
+          <div id="strength-controls" hidden>
+            <label class="field inline" for="strength">Strength <output class="time" id="strength-value" for="strength">55%</output></label>
+            <input id="strength" type="range" min="0" max="1" step="0.01" value="0.55">
+          </div>
+        </div>
+        <p id="shot-error" class="field-note error" role="status" hidden></p>
+        <button type="button" id="add-shot" class="button add-shot">Add to sequence <span aria-hidden="true">+</span></button>
+      </fieldset>
+    </aside>
+
+    <section class="sequence panel" aria-labelledby="sequence-title">
+      <div class="panel-head">
+        <h2 id="sequence-title">Sequence</h2>
+        <div class="sequence-tools">
+          <p id="sequence-duration" class="time">0.00 s</p>
+          <button class="button small" type="button" id="play-sequence" disabled>Play sequence</button>
+        </div>
+      </div>
+      <div id="sequence-list" class="sequence-list"></div>
+    </section>
+  </main>
+
+  <dialog id="exports-dialog">
+    <div class="panel-head">
+      <h2>Exports</h2>
+      <form method="dialog"><button type="submit" class="button icon" aria-label="Close exports">×</button></form>
+    </div>
+    <div id="export-list" class="export-list"></div>
+  </dialog>
+  <p id="status" class="status" role="status" hidden></p>
+</body>
+</html>

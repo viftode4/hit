@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hit-social"
+version = "0.1.0"
+description = "Agent-first toolset for social media work: account data, audits, boost planning"
+requires-python = ">=3.11"
+dependencies = []
+readme = "README.md"
+license = "MIT"
+
+[project.scripts]
+hit = "hit.cli:main"
+
+[tool.hatch.build.hooks.custom]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/CANDIDATE.md", "/CLOUD.md", "/CONTRACT.md", "/GENERATE.md", "/GRAPHICS.md", "/PARALLAX.md", "/PIPELINE.md", "/README.md", "/LICENSE", "/REVIEW.md", "/STUDIO.md", "/hatch_build.py", "/pyproject.toml", "/src", "/tests"]
