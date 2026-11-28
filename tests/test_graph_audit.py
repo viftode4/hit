@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import time
 import tempfile
 import unittest
 import urllib.error
@@ -159,3 +160,27 @@ class PreferAccountTokenTest(unittest.TestCase):
             self.assertIsNone(api._ACCOUNT_TOKEN)
             api.prefer_account_token("brand.account")
             self.assertEqual(api.token(), "tok-swarm")
+
+
+class RefusedInsightsMemoTest(unittest.TestCase):
+    def test_old_post_refusals_are_remembered_and_new_posts_are_not(self):
+        import tempfile
+        from unittest import mock
+        from hit import api, store
+        calls = []
+
+        def refuse(path, params, opener=None):
+            calls.append(params["metric"])
+            raise store.HitError("api_error", "unsupported")
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"HIT_GRAPH_STATE": d}), \
+                mock.patch.object(api, "get", refuse):
+            n = len(api.METRICS["post"])
+            self.assertEqual(api.media_insights("m1", "post", posted_at="2020-01-01T00:00:00+0000"), ({}, api.METRICS["post"]))
+            self.assertEqual(len(calls), 1 + n)
+            self.assertEqual(api.media_insights("m1", "post", posted_at="2020-01-01T00:00:00+0000"), ({}, api.METRICS["post"]))
+            self.assertEqual(len(calls), 1 + n)  # no new calls
+            fresh = time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime())
+            api.media_insights("m2", "post", posted_at=fresh)
+            api.media_insights("m2", "post", posted_at=fresh)
+            self.assertEqual(len(calls), 3 * (1 + n))  # new posts are always asked

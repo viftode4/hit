@@ -442,10 +442,44 @@ def _value(entry: dict):
     return values[-1].get("value") if values else None
 
 
-def media_insights(media_id: str, kind: str, opener=None) -> tuple[dict, list[str]]:
-    """One request for all metrics; if the API refuses the set, ask one by one."""
+REFUSED_TTL = 7 * 86400  # how long a refused metric set is remembered for an old post
+
+
+def _refused_path() -> Path:
+    return _shared_dir() / "insights-refused.json"
+
+
+def _refused_memo() -> dict:
+    try:
+        return json.loads(_refused_path().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _old_post(posted_at) -> bool:
+    try:
+        when = datetime.strptime(str(posted_at), "%Y-%m-%dT%H:%M:%S%z") if "T" in str(posted_at) else None
+    except ValueError:
+        when = None
+    return bool(when) and (datetime.now(timezone.utc) - when).total_seconds() > REFUSED_TTL
+
+
+def media_insights(media_id: str, kind: str, opener=None, posted_at=None) -> tuple[dict, list[str]]:
+    """One request for all metrics; if the API refuses the set, ask one by one.
+    For posts older than a week the refused metrics are remembered for a week (shared cache), so the next sync
+    asks only for what Instagram returns. 28 Nov 2026: posts made before an account turned professional refuse
+    every metric, and each sync spent 1 + 11 calls per such post (176 HTTP 400s a day from one twice-daily job)."""
     wanted = METRICS.get(kind, METRICS["post"])
     skipped: list[str] = []
+    memo_key = f"{media_id}:{kind}"
+    old = _old_post(posted_at)
+    if old:
+        known = _refused_memo().get(memo_key)
+        if known and time.time() - known.get("at", 0) < REFUSED_TTL:
+            skipped = [m for m in known.get("skipped", []) if m in wanted]
+            wanted = [m for m in wanted if m not in skipped]
+            if not wanted:
+                return {}, skipped
     try:
         entries = get(f"{media_id}/insights", {"metric": ",".join(wanted)}, opener).get("data", [])
     except store.HitError as exc:
@@ -459,6 +493,16 @@ def media_insights(media_id: str, kind: str, opener=None) -> tuple[dict, list[st
                 if inner.code != "api_error" or rate_limited(inner):
                     raise
                 skipped.append(metric)
+        if old and skipped:
+            try:
+                memo = _refused_memo()
+                memo[memo_key] = {"skipped": skipped, "at": round(time.time())}
+                _refused_path().parent.mkdir(parents=True, exist_ok=True)
+                tmp = _refused_path().with_suffix(".tmp")
+                tmp.write_text(json.dumps(memo))
+                tmp.replace(_refused_path())
+            except OSError:
+                pass
     metrics = {}
     for entry in entries:
         value = _value(entry)
@@ -533,7 +577,7 @@ def capture(handle: str, opener=None, limit: int | None = None) -> dict:
             continue
         post = _owned_post(item)
         metrics = {"likes": item.get("like_count"), "comments": item.get("comments_count")}
-        insight, skipped = media_insights(post["graph_id"], post["kind"], opener)
+        insight, skipped = media_insights(post["graph_id"], post["kind"], opener, item.get("timestamp"))
         metrics.update(insight)
         if skipped and not insight:
             # seen for posts made before the account became a professional account
