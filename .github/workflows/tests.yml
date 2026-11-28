@@ -11,6 +11,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: FFmpeg 9 (static, BtbN; Ubuntu's 6.1 pads AAC by one frame)
+        run: |
+          curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz | tar -xJ
+          echo "$PWD/$(ls -d ffmpeg-n9.1-*/)bin" >> "$GITHUB_PATH"
+      - run: ffmpeg -version | head -1
       - run: pip install -q pytest
       - run: PYTHONPATH=src python -m pytest -q tests

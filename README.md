@@ -16,7 +16,7 @@ hit doctor --human            # local production tools and exact setup commands
 
 ### Try it in a minute, no account needed
 
-With `ffmpeg` on PATH:
+With `ffmpeg` on PATH (tested with FFmpeg 9; older builds such as Ubuntu 24.04's 6.1 can leave audio one AAC frame longer than the picture):
 
 ```sh
 hit check clip.mp4 --human              # does it meet Instagram's Reel requirements? (codec, size, fps, faststart...)
