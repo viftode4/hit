@@ -17,3 +17,22 @@ The command returns `contact.jpg` as `primary`. It shows labeled frames at regul
 The report flags a black opening frame, near-black picture lasting at least 0.25 seconds, nearly static picture lasting at least one second, silence, and peaks that reach or exceed full scale. A measured mix more than `--quiet-margin` (default 4 LU) below `--target-lufs` (default −14 LUFS) gets a quiet-mix note. The target is an editable creative reference. Static images, dark openings, and quiet music can be deliberate editorial choices. Their notes leave the export and decode results independent.
 
 `agent-notes.json` starts with the measured warnings. Enter timestamped observations in `observations`, changes in `changes`, and the reviewer decision in `ready_to_share`. The command requires a new output directory to preserve older notes. The source is read locally and remains untouched.
+
+## Try with a test clip
+
+In a fresh directory with FFmpeg and ffprobe installed, create a four-second
+vertical test pattern with a tone.
+
+```sh
+ffmpeg -hide_banner -loglevel error \
+  -f lavfi -i testsrc2=size=1080x1920:rate=30 \
+  -f lavfi -i sine=frequency=440:sample_rate=48000 \
+  -t 4 -c:v libx264 -preset ultrafast -c:a aac -movflags +faststart clip.mp4
+hit check clip.mp4 --human
+hit review clip.mp4 --out clip-review --preview-crop 1080:1440:0:240 --preview-width 288
+```
+
+Open `clip-review/review.html` for the full samples and a centered 3:4 crop
+at 288 pixels wide. `clip-review/contact.jpg` contains the full-frame
+contact sheet and audio timeline. The test tone can trigger a quiet-mix
+note while the export passes.

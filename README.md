@@ -16,16 +16,22 @@ hit doctor --human            # local production tools and exact setup commands
 
 ### Try it in a minute, no account needed
 
-With `ffmpeg` on PATH (tested with FFmpeg 9; older builds such as Ubuntu 24.04's 6.1 can leave audio one AAC frame longer than the picture):
+With `ffmpeg` and `ffprobe` on PATH, use your own `clip.mp4` or
+[generate a test clip](REVIEW.md#try-with-a-test-clip).
 
 ```sh
 hit check clip.mp4 --human              # does it meet Instagram's Reel requirements? (codec, size, fps, faststart...)
 hit render clip.mp4 --out reel.mp4 --text "hello"   # 1080x1920, 30 fps, H.264/AAC, faststart, burned-in label
 hit check reel.mp4 --human              # PASS
+hit review reel.mp4 --out reel-review
 ```
 
-A typical phone or screen export fails only on `faststart`; `render` fixes
-that and the vertical frame in one step.
+Open `reel-review/review.html` to see frames around cuts, audio levels and
+timed warnings. The [review guide](REVIEW.md) shows how to add a phone-size
+crop preview.
+
+`hit render` was tested with FFmpeg 9. Older builds such as FFmpeg 6.1 on
+Ubuntu 24.04 can leave the audio one AAC frame longer than the picture.
 
 ### With your own Instagram account
 
@@ -226,6 +232,7 @@ Files are append-only text, so they diff and sync through git.
 | | `hit card SHEET.json --out OUT` | A text and terminal Reel drawn from a beat sheet, no footage needed |
 | | `hit effect light-sweep IMAGE --out OUT` | A soft reflection loop over the complete still image |
 | | `hit check FILE` | Compare a video with Instagram's Reel requirements |
+| | `hit review FILE --out DIR` | Make a contact sheet, audio timeline and local review page |
 | | `hit pipeline RECIPE.json --out DIR` | Run or resume a saved local media pipeline |
 | **Hands** | `hit queue add / list / show / approve / revoke / remove` | What is waiting to be published |
 | | `hit publish --account H --id q1 [--dry-run]` | Publish an approved item through the official API |
