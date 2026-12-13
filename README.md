@@ -1,7 +1,5 @@
 # hit
 
-[![tests](https://github.com/viftode4/hit/actions/workflows/tests.yml/badge.svg)](https://github.com/viftode4/hit/actions/workflows/tests.yml)
-
 Agent-first command-line toolset for social media work, Instagram first. It
 reads an account through Instagram's official API, says what worked and why,
 looks at what works for others, prepares video, and publishes only what its
@@ -38,7 +36,7 @@ Ubuntu 24.04 can leave the audio one AAC frame longer than the picture.
 Reading insights, scouting other public accounts and publishing need a token
 from a Meta app using the Instagram API with Instagram Login (a professional,
 i.e. Business or Creator, account). Put it in the environment as
-`IG_ACCESS_TOKEN` or in `~/.config/hit/IG_ACCESS_TOKEN`, then:
+`IG_ACCESS_TOKEN` or in `~/.config/kit/IG_ACCESS_TOKEN`, then:
 
 ```sh
 hit sync --account YOUR_HANDLE --check      # confirms the token reaches the account; prints followers
@@ -188,7 +186,7 @@ app or already-running external ComfyUI server can still hold GPU memory.
 
 ## Where data lives
 
-`HIT_HOME` (default `~/.local/share/hit`):
+`HIT_HOME` (default `~/personal/social`):
 
 ```
 accounts/<handle>/posts.jsonl       post identity and caption
@@ -234,6 +232,9 @@ Files are append-only text, so they diff and sync through git.
 | | `hit check FILE` | Compare a video with Instagram's Reel requirements |
 | | `hit review FILE --out DIR` | Make a contact sheet, audio timeline and local review page |
 | | `hit pipeline RECIPE.json --out DIR` | Run or resume a saved local media pipeline |
+| **Images** | `hit watermark setup / doctor` | Install and check the pinned local watermark backend |
+| | `hit watermark inspect FILE --provider gemini` | Inspect provenance metadata and the visible Gemini logo; no hidden detector |
+| | `hit watermark clean FILE --provider gemini\|chatgpt --mode visible\|metadata\|hidden\|all --out OUT.png` | Process into a separate image with a quality report; hidden/all regenerate pixels |
 | **Hands** | `hit queue add / list / show / approve / revoke / remove` | What is waiting to be published |
 | | `hit publish --account H --id q1 [--dry-run]` | Publish an approved item through the official API |
 
@@ -289,6 +290,19 @@ and `options.handles` on a `clip cut` step.
 See [Instagram growth](INSTAGRAM-GROWTH.md) for distribution features worth
 testing, measurements to collect, and useful work an agent can take on.
 
+See the [media ledger](MEDIA-LEDGER.md) for local clip and effect recipes,
+measurements, and free generation leads.
+
+## Image watermark processing
+
+Works for standalone image work as well as social media. See
+[WATERMARKS.md](WATERMARKS.md) for commands, source evidence and limits.
+`hit watermark setup` installs a pinned, checksum-verified `wmr` under
+`HIT_HOME/vendor/wmr/`. `ffmpeg` and `ffprobe` are required. Hidden processing
+needs local models; add `--download-models` on first use, then run offline.
+Each image gets a `.watermark.json` report. Existing files are never replaced.
+The report distinguishes completed processing from provider verification,
+which remains `unverified`. ChatGPT regeneration is experimental.
 
 ## Publishing is gated
 
@@ -302,7 +316,7 @@ nothing.
 ## The token
 
 `hit` reads `IG_ACCESS_TOKEN` from the environment or from
-`~/.config/hit/IG_ACCESS_TOKEN`.
+`~/.config/kit/IG_ACCESS_TOKEN` (where `kit secret IG_ACCESS_TOKEN` puts it).
 It needs a Meta app set up with Unified Login. The token is sent in a header
 and never written to a URL, a file or an error message.
 

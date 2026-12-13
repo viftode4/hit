@@ -26,7 +26,7 @@ else:
     import media_lock
 
 
-ROOT = Path(os.environ.get("HIT_HOME") or Path.home() / ".local" / "share" / "hit")
+ROOT = Path(os.environ.get("HIT_HOME") or Path.home() / "personal" / "social")
 COMFY = Path(os.environ.get("HIT_QWEN_COMFY") or ROOT / "vendor" / "ComfyUI").expanduser().resolve()
 LEGACY_SERVER = "http://127.0.0.1:8288"
 LOG = COMFY / ".server.log"

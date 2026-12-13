@@ -1,6 +1,6 @@
 """Plain-file storage for account data.
 
-Everything lives under the workspace (HIT_HOME, default ~/.local/share/hit) as
+Everything lives under the workspace (HIT_HOME, default ~/personal/social) as
 append-only JSON Lines, so it diffs and syncs through git:
 
   accounts/<handle>/posts.jsonl       one line per post (identity, caption)
@@ -27,7 +27,7 @@ class HitError(Exception):
 
 
 def home() -> Path:
-    return Path(os.environ.get("HIT_HOME") or Path.home() / ".local" / "share" / "hit")
+    return Path(os.environ.get("HIT_HOME") or Path.home() / "personal" / "social")
 
 
 def account_dir(handle: str, create: bool = False) -> Path:

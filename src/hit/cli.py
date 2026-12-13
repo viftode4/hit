@@ -12,12 +12,12 @@ from . import __version__, analysis, api, boost, doctor, store, studio_compose
 from .build_info import build_identity, version_banner
 from . import (
     ext_clips, ext_cloud, ext_effects, ext_generate, ext_graphics, ext_hands, ext_image, ext_insights, ext_loop,
-    ext_media, ext_mix, ext_pipeline, ext_research, ext_review, ext_sound, ext_studio,
+    ext_media, ext_mix, ext_pipeline, ext_research, ext_review, ext_sound, ext_studio, ext_watermark,
 )
 
 EXTENSIONS = (
     ext_research, ext_media, ext_clips, ext_effects, ext_studio, ext_graphics,
-    ext_mix, ext_sound, ext_image, ext_generate, ext_cloud, ext_hands, ext_insights, ext_loop, ext_review, ext_pipeline,
+    ext_mix, ext_sound, ext_image, ext_generate, ext_cloud, ext_hands, ext_insights, ext_loop, ext_review, ext_pipeline, ext_watermark,
 )
 
 PROTOCOL = 1
@@ -64,6 +64,21 @@ def num(value):
     return "-" if value is None else f"{value:,}" if isinstance(value, int) else f"{value:,.1f}"
 
 
+def profile_sample(sample):
+    coverage = f"Profile activity reported together for {sample['posts']} of {sample['viewed_posts']} posts with views"
+    if not sample["posts"]:
+        return coverage
+    return f"{coverage} ({num(sample['profile_visits'])} visits, {num(sample['follows'])} credited follows)"
+
+
+def send_rate_sample(sample):
+    coverage = f"Sends and reach reported together for {sample['posts']} of {sample['viewed_posts']} posts with views"
+    if not sample["posts"]:
+        return coverage
+    return (f"{coverage} ({num(sample['shares'])} sends, "
+            f"{num(sample['reach'])} summed post reach, {num(sample['shares_per_1000_reach'])}/1k)")
+
+
 def human_audit(d):
     lines = [f"AUDIT  @{d['account']}  {d['posts_with_views']} of {d['posts_total']} posts have view data  "
              f"median views {num(d['median_views'])}", ""]
@@ -79,7 +94,9 @@ def human_audit(d):
                      f"({num(r['sends_per_1000_reach'])}/1k reach)  {r['caption']}")
     t = d["totals"]
     lines += ["", f"TOTALS  {num(t['profile_visits'])} profile visits -> {num(t['follows'])} follows "
-                  f"({pct(d['follows_per_profile_visit'], 1)})   {num(t['shares'])} shares   {num(t['saves'])} saves", "",
+                  f"({pct(d['follows_per_profile_visit'], 1)})   {num(t['shares'])} shares   {num(t['saves'])} saves",
+              profile_sample(d["profile_activity_sample"]),
+              send_rate_sample(d["send_rate_sample"]), "",
               "WHAT THE DATA SAYS"]
     for i, f in enumerate(d["findings"], 1):
         lines.append(f"  {i}. {f['claim']}")
@@ -92,17 +109,20 @@ def human_plan(d):
              f"VERDICT: {d['verdict']}"]
     lines += [f"  - {r}" for r in d["reasons"]]
     c = d["conversion"]
-    lines += ["", f"Profile visits that become follows: {pct(c['follows_per_profile_visit'], 1)} "
-                  f"({'measured' if c['measured'] else 'too little data'}, {c['from_profile_visits']} visits)"]
+    lines += ["", f"Follows per recorded profile visit: {pct(c['follows_per_profile_visit'], 1)} "
+                  f"({'measured' if c['measured'] else 'too little data'}, {num(c['from_profile_visits'])} visits)",
+              profile_sample(d["profile_activity_sample"])]
     if d["organic_profile_visits_per_day"]:
         lines.append(f"Free profile visits already: about {d['organic_profile_visits_per_day']:g} a day")
 
     def row(label, f):
         cost = f["cost_per_follower"]
         cost_text = "-" if cost[0] is None else f"{cost[0]:g} to {cost[1]:g} each"
+        low_follows, high_follows = f["followers"]
+        follows_text = "followers unknown" if low_follows is None else f"{low_follows:g}-{high_follows:g} followers"
         return (f"  {label:<26} {f['impressions'][0]:,}-{f['impressions'][1]:,} impressions   "
                 f"{f['profile_visits'][0]}-{f['profile_visits'][1]} visits   "
-                f"{f['followers'][0]:g}-{f['followers'][1]:g} followers   {cost_text}")
+                f"{follows_text}   {cost_text}")
 
     lines += ["", "FORECAST (ad prices and visit rate are assumed, not measured)",
               row("at today's conversion", d["forecast_at_current_conversion"])]
@@ -112,7 +132,8 @@ def human_plan(d):
     for r in d["candidates"]:
         note = f"  [{'; '.join(r['concerns'])}]" if r["concerns"] else ""
         lines.append(f"  {r['stranger_response_per_1000']:>5}  {num(r['views']):>6} views  "
-                     f"{r['shares'] or 0:>3} sends  {r['caption']}{note}")
+                     f"{num(r['shares']):>3} sends ({num(r['sends_per_1000_reach'])}/1k reach)  "
+                     f"{r['caption']}{note}")
     t = d["test"]
     lines += ["", f"TEST FIRST: spend {t['spend']:g} for {t['days']} day to {t['purpose']}."]
     return "\n".join(lines)

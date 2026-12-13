@@ -9,8 +9,8 @@ usual AI-provenance sidecar, and each call is appended to `HIT_HOME/cloud-ledger
 The key comes from `HIT_OPENROUTER_KEY` (a key for hit alone) or else `OPENROUTER_API_KEY`; either can also be a
 line in `HIT_HOME/.env`.
 
-**Credit reserve.** Other things can run on the same OpenRouter credit. In one deployment a website
-chat agent shared it, and a visitor's chat failed after film generation had spent the credit down. So before every
+**Credit reserve.** Other things can run on the same OpenRouter credit. On 26 Nov 2026 the iftodo.ai website
+agent shared it, and a visitor's chat failed after film generation had spent the credit down. So before every
 paid call hit reads `GET /credits` (the account) and `GET /key` (the key's own limit, if it has one). It refuses
 with `over_budget` when the call would leave less than `HIT_OPENROUTER_RESERVE` dollars (default **10**). If the
 credit can't be read, it refuses with `credit_unknown`. Nothing is spent in either case. A separate key only

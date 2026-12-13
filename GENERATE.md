@@ -52,7 +52,7 @@ the original file hash, prompt, seed, timings and output hash for comparison.
 Use the MP4 as a source in `hit studio` or `hit compose`.
 
 The default cache is `$HIT_HOME/vendor/local-video` or
-`~/.local/share/hit/vendor/local-video` when `HIT_HOME` is unset. You can give
+`~/personal/social/vendor/local-video` when `HIT_HOME` is unset. You can give
 each command the same `--cache PATH` to use another drive. Setup resumes
 interrupted public downloads from validated ranges. Leave extra disk space
 for assembling the largest single file (Wan 3.66 GB, LTX 11.32 GB). Setup

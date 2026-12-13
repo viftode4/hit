@@ -8,7 +8,7 @@ hit effect parallax PHOTO.jpg --out subtle.mp4
 hit effect parallax PHOTO.jpg --motion visible --out visible.mp4
 ```
 
-Setup reports the installed model and interpreter as JSON. It uses a versioned cache under `HIT_HOME/vendor/parallax`, defaulting to `~/.local/share/hit/vendor/parallax`. Repeated setup reuses the installed runtime. The first run needs about 512 MiB of free work space and can fetch roughly 46 MB from Apple plus Python packages from PyPI. When the official benchmark package is already under `HIT_HOME/out/media-tools-bench/depth`, setup checks its three model files by SHA-256 and skips the Apple download. `--archive PATH` accepts the original Apple zip with the same pinned SHA-256 check.
+Setup reports the installed model and interpreter as JSON. It uses a versioned cache under `HIT_HOME/vendor/parallax`, defaulting to `~/personal/social/vendor/parallax`. Repeated setup reuses the installed runtime. The first run needs about 512 MiB of free work space and can fetch roughly 46 MB from Apple plus Python packages from PyPI. When the official benchmark package is already under `HIT_HOME/out/media-tools-bench/depth`, setup checks its three model files by SHA-256 and skips the Apple download. `--archive PATH` accepts the original Apple zip with the same pinned SHA-256 check.
 
 The model is Depth Anything V2 Small F16, distributed by Apple. Setup prepares CPython 3.11 with NumPy 2.4.6, Pillow 13.0.0, and OpenCV headless 5.1.0.95 in an isolated environment. After setup, render commands run locally without downloads. Optional `--model` and `--python` override the defaults. [Apple Core ML models](https://developer.apple.com/machine-learning/models/) · [Apple model card](https://huggingface.co/apple/coreml-depth-anything-v2-small)
 

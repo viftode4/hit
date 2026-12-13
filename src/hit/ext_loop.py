@@ -1,4 +1,4 @@
-"""Which posts need another look, metric history, and the hook log."""
+"""Which posts need another look, checkpoints, metric history, and the hook log."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -8,6 +8,7 @@ from . import analysis, store
 
 COMMANDS = {
     "due": "Posts missing a capture after day marks (default 1, 3, 7) or optional hour marks",
+    "checkpoint": "Compare saved post captures at the same age and from one source",
     "curve": "A post's metric history and changes between captures",
     "hook set": "Record the first line, formula and series used by a post",
     "hook list": "Rank logged hooks by sends per reach, then lower skip rate",
@@ -18,6 +19,10 @@ def register(sub, common, account) -> None:
     p = sub.add_parser("due", parents=[common, account], help=COMMANDS["due"])
     p.add_argument("--marks", default="1,3,7", help="comma-separated day marks")
     p.add_argument("--hours", help="comma-separated positive whole hour marks, added to day marks")
+    p = sub.add_parser("checkpoint", parents=[common, account], help=COMMANDS["checkpoint"])
+    p.add_argument("--hours", type=int, required=True, help="target age in hours")
+    p.add_argument("--within-minutes", type=int, required=True, help="allowed distance from the target age")
+    p.add_argument("--source", default="api", help="capture source (default: api)")
     p = sub.add_parser("curve", parents=[common, account], help=COMMANDS["curve"])
     p.add_argument("--post", required=True, help="post id or shortcode")
     hooks = sub.add_parser("hook", help="Remember which opening lines worked").add_subparsers(
@@ -108,6 +113,71 @@ def due(handle, marks="1,3,7", now=None, *, hours=None):
     if hours is not None:
         result["hours"] = hour_marks
     return result
+
+
+def checkpoint(handle, hours, within_minutes, source="api", *, now=None):
+    handle = _handle(handle)
+    if hours <= 0 or within_minutes < 0:
+        raise store.HitError("invalid_payload", "hours must be positive and within-minutes nonnegative")
+    as_of = now or store.now_iso()
+    moment = _instant(as_of)
+    target_seconds = hours * 3600
+    tolerance_seconds = within_minutes * 60
+    eligible, unknown = {}, []
+    for post in store.load(handle)["posts"]:
+        identity = {key: post.get(key) for key in ("id", "code", "kind", "posted_at")}
+        if not post.get("posted_at"):
+            unknown.append(identity)
+            continue
+        posted = _instant(post["posted_at"])
+        if (moment - posted).total_seconds() >= target_seconds:
+            eligible[post["id"]] = identity, posted
+
+    nearest = {}
+    for snapshot in store.read_jsonl(store.account_dir(handle) / "snapshots.jsonl"):
+        post_id = snapshot.get("id")
+        if snapshot.get("scope") != "post" or snapshot.get("source") != source or post_id not in eligible:
+            continue
+        posted = eligible[post_id][1]
+        captured = _instant(snapshot["captured_at"])
+        age_seconds = (captured - posted).total_seconds()
+        offset = abs(age_seconds - target_seconds)
+        if posted <= captured <= moment and offset <= tolerance_seconds:
+            rank = (offset, captured)
+            if post_id not in nearest or rank < nearest[post_id][0]:
+                nearest[post_id] = rank, snapshot, age_seconds
+
+    rows, missing = [], []
+    for post_id, (identity, _) in eligible.items():
+        if post_id not in nearest:
+            missing.append(identity)
+            continue
+        _, snapshot, age_seconds = nearest[post_id]
+        metrics = snapshot.get("metrics") or {}
+        rows.append(dict(identity, captured_at=snapshot["captured_at"],
+                         age_minutes=round(age_seconds / 60, 2), metrics=metrics,
+                         derived=analysis.derive({"metrics": metrics})))
+    return {"account": handle, "as_of": as_of, "hours": hours, "within_minutes": within_minutes,
+            "source": source, "eligible_posts": len(eligible), "posts": rows,
+            "missing_capture": missing, "unknown_posted_at": unknown}
+
+
+def human_checkpoint(data):
+    lines = [f"CHECKPOINT  @{data['account']}  {data['hours']}h ±{data['within_minutes']}min  "
+             f"{data['source']}  {len(data['posts'])}/{data['eligible_posts']} covered"]
+    for post in data["posts"]:
+        metrics = post["metrics"]
+        values = {key: metrics.get(key) for key in ("views", "reach", "shares", "follows")}
+        ui_viewers = post["derived"]["ui_viewers"]
+        if ui_viewers is not None:
+            values["owner viewers"] = ui_viewers
+        counts = "  ".join(f"{key} {value if value is not None else '-'}" for key, value in values.items())
+        lines.append(f"  {post['code'] or post['id']}  {post['age_minutes']:g}min  {counts}")
+    if data["missing_capture"]:
+        lines.append(f"  {len(data['missing_capture'])} posts have no capture in this window")
+    if data["unknown_posted_at"]:
+        lines.append(f"  {len(data['unknown_posted_at'])} posts have no posting date")
+    return "\n".join(lines)
 
 
 def curve(handle, post_id):
@@ -216,6 +286,8 @@ def human_hook_list(data):
 def run(args):
     if args.command == "due":
         return "due", due(args.account, args.marks, hours=args.hours), human_due
+    if args.command == "checkpoint":
+        return "checkpoint", checkpoint(args.account, args.hours, args.within_minutes, args.source), human_checkpoint
     if args.command == "curve":
         return "curve", curve(args.account, args.post), human_curve
     if args.command == "hook":

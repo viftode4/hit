@@ -168,7 +168,7 @@ audible footage. All the processing runs locally. See [parallax setup](PARALLAX.
 for model overrides and installation details.
 
 The following recipe uses the files next to `out/media-tools-bench/composed/compose.json`
-in `~/.local/share/hit`. The audio in `ramp-source.mov` and `test-bed.wav` consists
+in `~/personal/social`. The audio in `ramp-source.mov` and `test-bed.wav` consists
 of test tones. Replace those files with your footage and chosen sound bed for a
 production edit. The recipe uses the parallax installation prepared by
 `hit effect setup parallax`.
@@ -204,7 +204,7 @@ production edit. The recipe uses the parallax installation prepared by
 ```
 
 ```sh
-cd ~/.local/share/hit/out/media-tools-bench/composed
+cd ~/personal/social/out/media-tools-bench/composed
 hit compose compose.json --dry-run
 hit compose compose.json --out next-render
 ```

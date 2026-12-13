@@ -1,7 +1,7 @@
 """Read an account through Instagram's official API (Unified Login).
 
 Read-only: this module makes GET requests and nothing else. The token comes
-from the environment or from ~/.config/hit/IG_ACCESS_TOKEN, and is sent in a
+from the environment or from the file Kit keeps it in, and is sent in a
 header so it never appears in a URL, a log line or an error message.
 """
 from __future__ import annotations
@@ -48,8 +48,8 @@ _ACCOUNT_TOKEN = None  # set by find_account when the handle has its own token f
 
 
 def account_token_path(handle: str) -> Path:
-    """Per-account token: ~/.config/hit/IG_TOKEN_<HANDLE> (dots and dashes as _), e.g. IG_TOKEN_BRAND_ACCOUNT."""
-    return Path.home() / ".config" / "hit" / ("IG_TOKEN_" + re.sub(r"[^A-Z0-9]", "_", handle.upper()))
+    """Per-account token: ~/.config/kit/IG_TOKEN_<HANDLE> (dots and dashes as _), e.g. IG_TOKEN_SLIME_SWARM."""
+    return Path.home() / ".config" / "kit" / ("IG_TOKEN_" + re.sub(r"[^A-Z0-9]", "_", handle.upper()))
 
 
 def token() -> str:
@@ -57,12 +57,12 @@ def token() -> str:
         return _ACCOUNT_TOKEN
     value = os.environ.get(TOKEN_NAME, "").strip()
     if not value:
-        path = Path.home() / ".config" / "hit" / TOKEN_NAME
+        path = Path.home() / ".config" / "kit" / TOKEN_NAME
         if path.exists():
             value = path.read_text().strip()
     if not value:
-        raise store.HitError("no_token", f"no {TOKEN_NAME} in the environment or in ~/.config/hit/; "
-                                         f"put it in ~/.config/hit/{TOKEN_NAME}")
+        raise store.HitError("no_token", f"no {TOKEN_NAME} in the environment or in ~/.config/kit/; "
+                                         f"store it with `kit secret {TOKEN_NAME}`")
     return value
 
 
@@ -293,7 +293,7 @@ def _remember_usage(started, usage, scope, regain_minutes=0) -> None:
 def _record_http_attempt(request, started, response) -> None:
     """Persist sanitized quota counters without request details or raw headers."""
     stamp = datetime.fromtimestamp(started, timezone.utc)
-    actor = os.environ.get("HIT_ACTOR", "")
+    actor = os.environ.get("SLIME_NAME", "")
     if not actor.isascii() or not actor.replace("-", "").replace("_", "").isalnum() or len(actor) > 80:
         actor = "unattributed"
     headers = getattr(response, "headers", None) or {}
@@ -368,14 +368,21 @@ def _prune(older=86400) -> None:
             pass
 
 
+def _next_cursor(body: dict) -> str | None:
+    paging = body.get("paging") or {}
+    if paging.get("next"):
+        return (paging.get("cursors") or {}).get("after")
+    return None
+
+
 def pages(path: str, params: dict, opener=None, limit: int = 20):
     """Follow cursors ourselves: the API's own 'next' links carry the token."""
     params = dict(params)
     for _ in range(limit):
         body = get(path, params, opener)
         yield from body.get("data", [])
-        after = ((body.get("paging") or {}).get("cursors") or {}).get("after")
-        if not after or not (body.get("paging") or {}).get("next"):
+        after = _next_cursor(body)
+        if not after:
             return
         params["after"] = after
 
@@ -392,7 +399,7 @@ def _iso(stamp: str | None) -> str | None:
 
 def prefer_account_token(handle: str) -> None:
     """Commands that go straight to a stored media id never call find_account, so they used the default token and got
-    Graph code 100 (comments and sync --post as a second account). A handle's own token file is that account's
+    Graph code 100 (reels, 28 Nov: comments/sync --post as slime.swarm). A handle's own token file is that account's
     token, so use it for the rest of the process; no API call."""
     global _ACCOUNT_TOKEN
     path = account_token_path(handle)
@@ -402,7 +409,7 @@ def prefer_account_token(handle: str) -> None:
 
 def find_account(handle: str, opener=None) -> str:
     """The handle's IG user id on the current token; if that token does not see it, the handle's own token file
-    (account_token_path) is used for the rest of this process (a token can list ids without usernames)."""
+    (account_token_path) is used for the rest of this process (27 Nov: scout as slime.swarm failed for every lane)."""
     global _ACCOUNT_TOKEN
     accounts = list(pages("me/assigned_instagram_accounts", {"fields": "id,username"}, opener))
     for account in accounts:
@@ -802,16 +809,24 @@ def upload(container_id, path, opener=None) -> dict:
 
 
 def post_detail(graph_id: str, opener=None) -> dict:
-    """One post's slides and every comment on it, with replies. Read-only."""
+    """One post's slides and comments, including paginated replies. Read-only."""
     slides = list(pages(f"{graph_id}/children", {"fields": "id,media_type,media_url,thumbnail_url"}, opener))
-    fields = "id,text,username,timestamp,like_count,replies.limit(50){text,username,timestamp,like_count}"
+    reply_fields = "id,text,username,timestamp,like_count"
+    fields = f"{reply_fields},replies.limit(50){{{reply_fields}}}"
     comments = []
     for item in pages(f"{graph_id}/comments", {"fields": fields, "limit": 50}, opener):
-        comments.append({"id": item.get("id"), "username": item.get("username"), "text": item.get("text"),
+        comment_id = item.get("id")
+        embedded = item.get("replies") or {}
+        replies = list(embedded.get("data") or [])
+        after = _next_cursor(embedded)
+        if comment_id and after:
+            replies.extend(pages(f"{comment_id}/replies",
+                                 {"fields": reply_fields, "limit": 50, "after": after}, opener, limit=19))
+        comments.append({"id": comment_id, "username": item.get("username"), "text": item.get("text"),
                          "likes": item.get("like_count"), "at": _iso(item.get("timestamp")),
-                         "replies": [{"username": r.get("username"), "text": r.get("text"),
+                         "replies": [{"id": r.get("id"), "username": r.get("username"), "text": r.get("text"),
                                       "likes": r.get("like_count"), "at": _iso(r.get("timestamp"))}
-                                     for r in (item.get("replies") or {}).get("data", [])]})
+                                     for r in replies]})
     comments.sort(key=lambda c: c["at"] or "")
     return {"slides": [{"kind": (s.get("media_type") or "").lower(),
                         "url": s.get("thumbnail_url") or s.get("media_url")} for s in slides],

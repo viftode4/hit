@@ -17,7 +17,7 @@ class GraphAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {
             "HIT_GRAPH_STATE": folder,
             "IG_ACCESS_TOKEN": "example-credential",
-            "HIT_ACTOR": "audit-reader",
+            "SLIME_NAME": "audit-reader",
             "HIT_GRAPH_CACHE_SECONDS": "120",
             "HIT_IGNORE_COOLDOWN": "0",
         }):
@@ -127,16 +127,16 @@ class AccountTokenTest(unittest.TestCase):
     def test_handle_with_own_token_file_is_found(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "IG_ACCESS_TOKEN": "default"}), \
                 mock.patch.object(Path, "home", return_value=Path(home)):
-            (Path(home) / ".config" / "hit").mkdir(parents=True)
-            (Path(home) / ".config" / "hit" / "IG_TOKEN_BRAND_ACCOUNT").write_text("swarm-token\n")
+            (Path(home) / ".config" / "kit").mkdir(parents=True)
+            (Path(home) / ".config" / "kit" / "IG_TOKEN_SLIME_SWARM").write_text("swarm-token\n")
             def pages(path, params, opener=None):
-                return [{"id": "1", "username": "owner.account"}] if api.token() == "default" else [{"id": "2"}]
+                return [{"id": "1", "username": "ifxorelse"}] if api.token() == "default" else [{"id": "2"}]
             def get(path, params=None, opener=None):
                 self.assertEqual(api.token(), "swarm-token")
-                return {"username": "brand.account"} if path == "2" else {}
+                return {"username": "slime.swarm"} if path == "2" else {}
             try:
                 with mock.patch.object(api, "pages", side_effect=pages), mock.patch.object(api, "get", side_effect=get):
-                    self.assertEqual(api.find_account("brand.account"), "2")
+                    self.assertEqual(api.find_account("slime.swarm"), "2")
                     self.assertEqual(api.token(), "swarm-token")
             finally:
                 api._ACCOUNT_TOKEN = None
@@ -154,11 +154,11 @@ class PreferAccountTokenTest(unittest.TestCase):
         from hit import api
         with tempfile.TemporaryDirectory() as d, mock.patch.object(Path, "home", lambda: Path(d)), \
                 mock.patch.object(api, "_ACCOUNT_TOKEN", None):
-            (Path(d) / ".config/hit").mkdir(parents=True)
-            (Path(d) / ".config/hit/IG_TOKEN_BRAND_ACCOUNT").write_text("tok-swarm\n")
+            (Path(d) / ".config/kit").mkdir(parents=True)
+            (Path(d) / ".config/kit/IG_TOKEN_SLIME_SWARM").write_text("tok-swarm\n")
             api.prefer_account_token("missing.handle")
             self.assertIsNone(api._ACCOUNT_TOKEN)
-            api.prefer_account_token("brand.account")
+            api.prefer_account_token("slime.swarm")
             self.assertEqual(api.token(), "tok-swarm")
 
 

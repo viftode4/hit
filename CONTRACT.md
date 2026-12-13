@@ -46,6 +46,9 @@ schema` lists every command.
 
 - A rate whose inputs are missing is `null`. hit does not estimate missing
   metrics.
+- `profile_activity_sample` counts posts with views that report both profile
+  visits and credited follows. In a boost plan, the follower range at the
+  current conversion is `[null, null]` until conversion is measured.
 - Inputs that were not measured for the account are listed under
   `assumed_inputs` in a boost plan.
 - `posted_at` is decoded from the Instagram media id when the capture does
@@ -161,6 +164,35 @@ schema` lists every command.
   silent MP4 and model, prompt, seed, source and output checksums. See
   [Generate local video](GENERATE.md) for required disk, dimensions and frames.
 
+## Image watermarks
+
+- `watermark setup` installs a fixed wmr release after verifying its archive
+  SHA-256. Subsequent commands verify the installed files against the receipt.
+- `watermark inspect` reports container metadata and, for Gemini, visible-logo
+  detection. It cannot detect hidden SynthID watermarks.
+- `watermark clean` preserves the input and refuses existing output/report
+  paths, including symlinks. It stages the image and report, validates decoded
+  dimensions and alpha, then publishes with exclusive hard links. Failed
+  processing does not publish a candidate image. If publishing the report
+  fails, the just-created image is removed.
+- `metadata` must preserve decoded RGBA exactly. `visible`, `hidden` and `all`
+  require PNG output; pixel processing refuses transparent inputs. Only
+  Gemini supports `visible`/`all`; the logo profile is not generic inpainting.
+- `hidden`/`all` regenerate image pixels, may change content and require
+  models. Downloads are disabled unless `--download-models` is passed.
+  Apple Silicon explicitly uses CoreML; other platforms use CPU.
+- A success envelope means processing completed. The report's
+  `verification.status` is always `unverified`: no provider check runs and no
+  media is uploaded automatically. ChatGPT regeneration is experimental.
+- Reports contain exact file hashes and sampled RGB quality measurements,
+  plus the backend log. Missing provider evidence is never inferred from
+  metadata stripping, image differences or exit status.
+- Additional errors include `output_exists`, `unsupported_platform`,
+  `unsupported_mode`, `invalid_option`, `invalid_output`, `invalid_image`,
+  `unsupported_alpha`, `checksum_mismatch`, `invalid_archive`, `wrong_version`,
+  `setup_failed`, `tool_error`, `tool_timeout`, `disk_space`, `missing_output`,
+  `dimension_change`, `alpha_change`, `source_changed`, `pixel_change`,
+  `no_pixel_change`, and `output_error`.
 
 ## What hit does not do
 

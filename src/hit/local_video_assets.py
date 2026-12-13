@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 
 MANIFEST = Path(__file__).with_name("local_video_models.json")
-DEFAULT_CACHE = Path.home() / ".local/share/hit/vendor/local-video"
+DEFAULT_CACHE = Path.home() / "personal/social/vendor/local-video"
 CHUNK_BYTES = 32 * 1024 * 1024
 TRANSFER_WORKERS = 24
 REDIRECT_BYTES = 64 * 1024

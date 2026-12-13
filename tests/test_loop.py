@@ -135,6 +135,39 @@ class LoopTest(Workspace, unittest.TestCase):
                     self.assertEqual(code, 1)
                     self.assertEqual(json.loads(out)["error"]["code"], "invalid_payload")
 
+    def test_checkpoint_selects_one_same_source_snapshot_per_mature_post(self):
+        self.seed([
+            {"id": "A", "code": "a", "posted_at": "2026-11-20T00:00:00Z"},
+            {"id": "B", "code": "b", "posted_at": "2026-11-20T00:00:00Z"},
+            {"id": "C", "code": "c", "posted_at": "2026-11-20T01:00:00Z"},
+            {"id": "D", "code": "d"},
+        ], [
+            self.snap("A", "2026-11-20T01:03:00Z", views=11, shares=5),
+            dict(self.snap("A", "2026-11-20T01:00:00Z", views=22, shares=2), source="other"),
+            self.snap("A", "2026-11-20T01:25:00Z", views=27, shares=4),
+            self.snap("A", "2026-11-20T00:57:00Z", views=10, reach=8, shares=0),
+            self.snap("B", "2026-11-20T01:16:00Z", views=9),
+            self.snap("C", "2026-11-20T01:58:00Z", views=3),
+        ])
+        with mock.patch.object(store, "now_iso", return_value="2026-11-20T01:59:00Z"):
+            args = ("checkpoint", "--account", "demo", "--source", "test",
+                    "--hours", "1", "--within-minutes", "15")
+            code, out = self.run_cli(*args)
+            self.assertEqual(code, 0)
+            data = json.loads(out)["data"]
+            self.assertEqual(data["eligible_posts"], 2)
+            self.assertEqual([post["id"] for post in data["missing_capture"]], ["B"])
+            self.assertEqual([post["id"] for post in data["unknown_posted_at"]], ["D"])
+            self.assertEqual(len(data["posts"]), 1)
+            row = data["posts"][0]
+            self.assertEqual((row["id"], row["age_minutes"]), ("A", 57.0))
+            self.assertEqual(row["metrics"], {"views": 10, "reach": 8, "shares": 0})
+            self.assertEqual(row["derived"]["sends_per_reach"], 0)
+            code, out = self.run_cli(*args, "--human")
+            self.assertEqual(code, 0)
+            self.assertIn("1/2 covered", out)
+            self.assertIn("shares 0  follows -", out)
+
     def test_curve_orders_instants_and_keeps_partial_captures_separate(self):
         self.seed([{"id": "a", "code": "A", "posted_at": "2026-11-01T00:00:00+00:00"}], [
             self.snap("a", "2026-11-01T03:00:00+00:00", views=150, shares=1),
@@ -181,7 +214,7 @@ class LoopTest(Workspace, unittest.TestCase):
         result = json.loads(out)
         self.assertEqual((code, result["command"]), (0, "hook set"))
         row = result["data"]
-        self.assertEqual(row["id"], "3979704244727854803")
+        self.assertEqual(row["id"], "3979704244727006662")
         self.assertEqual((row["line"], row["formula"], row["series"], row["note"]),
                          ("first line", "nobody tells you", "NL", "spoken"))
         path = store.account_dir("demo") / "hooks.jsonl"

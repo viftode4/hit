@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 import urllib.error
+from urllib.parse import parse_qs, urlparse
 from unittest import mock
 
 from hit import api, store
@@ -42,6 +43,33 @@ class SharedGraphReadsTest(unittest.TestCase):
             self.assertEqual(len(self.calls), 1)
             with mock.patch.dict(os.environ, {"HIT_GRAPH_CACHE_SECONDS": "0"}):
                 self.assertEqual(api.get("178", {"fields": "followers_count"}), {"followers_count": 15})
+
+    def test_post_detail_follows_reply_cursors_on_fresh_and_cached_reads(self):
+        comment_page = {"data": [
+            {"id": "c1", "text": "KEEP", "replies": {
+                "data": [{"id": "r1", "text": "Keep it until the train."}],
+                "paging": {"cursors": {"after": "one"}, "next": "https://example.test/?access_token=tok"},
+            }},
+            {"id": "c2", "text": "GIVE", "replies": {"data": [{"id": "r4", "text": "Give it back."}]}},
+        ]}
+        reply_page = {
+            "data": [{"id": "r2", "text": "Make that the last train."}],
+            "paging": {"cursors": {"after": "two"}, "next": "https://example.test/?access_token=tok"},
+        }
+        with self.urlopen([{"data": []}, comment_page, reply_page,
+                           {"data": [{"id": "r3", "text": "Use the evening train."}]}]):
+            detail = api.post_detail("178")
+            self.assertEqual(detail, api.post_detail("178"))
+
+        self.assertEqual([[reply["id"] for reply in comment["replies"]]
+                          for comment in detail["comments"]], [["r1", "r2", "r3"], ["r4"]])
+        self.assertEqual(detail["comments"][0]["replies"][-1]["text"], "Use the evening train.")
+        calls = [urlparse(url) for url in self.calls]
+        self.assertEqual([url.path.rsplit("/", 2)[-2:] for url in calls],
+                         [["178", "children"], ["178", "comments"], ["c1", "replies"], ["c1", "replies"]])
+        self.assertEqual([parse_qs(url.query).get("after") for url in calls],
+                         [None, None, ["one"], ["two"]])
+        self.assertTrue(all(url.netloc == "graph.facebook.com" for url in calls))
 
     def test_a_rate_limit_pauses_every_read_on_that_token_and_doubles_on_repeat(self):
         with self.urlopen([4]):

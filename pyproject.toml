@@ -9,7 +9,6 @@ description = "Agent-first toolset for social media work: account data, audits, 
 requires-python = ">=3.11"
 dependencies = []
 readme = "README.md"
-license = "MIT"
 
 [project.scripts]
 hit = "hit.cli:main"
@@ -20,4 +19,4 @@ hit = "hit.cli:main"
 packages = ["src/hit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/CANDIDATE.md", "/CLOUD.md", "/CONTRACT.md", "/GENERATE.md", "/GRAPHICS.md", "/PARALLAX.md", "/PIPELINE.md", "/README.md", "/LICENSE", "/REVIEW.md", "/STUDIO.md", "/hatch_build.py", "/pyproject.toml", "/src", "/tests"]
+include = ["/CANDIDATE.md", "/CLOUD.md", "/CONTRACT.md", "/GENERATE.md", "/GRAPHICS.md", "/MEDIA-LEDGER.md", "/PARALLAX.md", "/PIPELINE.md", "/README.md", "/REVIEW.md", "/STUDIO.md", "/WATERMARKS.md", "/hatch_build.py", "/pyproject.toml", "/src", "/tests"]

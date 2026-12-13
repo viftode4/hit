@@ -34,7 +34,8 @@ def plan(state: dict, budget: float, days: int, overrides: dict | None = None) -
         return {
             "impressions": [round(low_impr), round(high_impr)],
             "profile_visits": [round(low_visits), round(high_visits)],
-            "followers": [round(low_visits * rate, 1), round(high_visits * rate, 1)],
+            "followers": [round(estimated_visits * rate, 1) if rate is not None else None
+                          for estimated_visits in (low_visits, high_visits)],
             "cost_per_follower": [round(budget / (high_visits * rate), 2) if rate else None,
                                   round(budget / (low_visits * rate), 2) if rate else None],
         }
@@ -52,9 +53,9 @@ def plan(state: dict, budget: float, days: int, overrides: dict | None = None) -
     reasons, verdict = [], "test"
     if conversion_measured and conversion < HEALTHY_CONVERSION:
         verdict = "fix_profile_first"
-        reasons.append(f"only {conversion:.1%} of profile visits become follows, so paid visits would mostly leave")
+        reasons.append(f"the measured posts show {conversion:.1%} follows per recorded profile visit")
     if organic_daily:
-        paid_high = forecast(conversion or 0)["profile_visits"][1]
+        paid_high = forecast(None)["profile_visits"][1]
         if organic_daily * days >= paid_high:
             reasons.append(f"the profile already gets about {organic_daily * days:.0f} free visits in {days} days, "
                            f"as many as the budget is forecast to buy at best ({paid_high})")
@@ -71,7 +72,8 @@ def plan(state: dict, budget: float, days: int, overrides: dict | None = None) -
         "candidates": candidates[:5],
         "conversion": {"follows_per_profile_visit": conversion, "measured": conversion_measured,
                        "from_profile_visits": visits},
-        "forecast_at_current_conversion": forecast(conversion or 0),
+        "profile_activity_sample": result["profile_activity_sample"],
+        "forecast_at_current_conversion": forecast(conversion if conversion_measured else None),
         "forecast_if_profile_converts": {"5%": forecast(0.05), "10%": forecast(0.10)},
         "organic_profile_visits_per_day": round(organic_daily, 1) if organic_daily else None,
         "assumed_inputs": inputs,

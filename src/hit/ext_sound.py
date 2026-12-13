@@ -36,7 +36,7 @@ COMMANDS = {
 }
 
 # Instagram publishes no loudness number. -14 LUFS integrated with a -1 dBTP ceiling is what
-# practitioners converge on; the ceiling follows the published transcoding guidance.
+# practitioners converge on; the ceiling follows the published transcoding guidance. See MEDIA-LEDGER.md.
 TARGET_LUFS, TARGET_PEAK = -14.0, -1.0
 HEAVY_LOCK_NOTE = "Heavy backends share the machine-wide Hit inference lock and check available memory."
 

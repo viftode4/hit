@@ -71,12 +71,24 @@ def _sum(rows, key):
     return _complete_sum((r.get("metrics") or {}).get(key) for r in rows)
 
 
+def _sample_confidence(posts):
+    return "low" if posts < 10 else "medium" if posts < 30 else "high"
+
+
 def audit(state: dict) -> dict:
     rows, med = enrich(state["posts"])
     measured = [r for r in rows if r["derived"]["views"] is not None]
     visits, follows = _sum(measured, "profile_visits"), _sum(measured, "follows")
+    paired_profile_metrics = [
+        row["metrics"] for row in measured
+        if all(row["metrics"].get(key) is not None for key in ("profile_visits", "follows"))
+    ]
     shares, saves = _sum(measured, "shares"), _sum(measured, "saves")
     reach_total = _complete_sum(r["derived"]["reach"] for r in measured)
+    send_rows = [r for r in measured if r["derived"]["sends_per_reach"] is not None]
+    paired_shares = _sum(send_rows, "shares")
+    paired_reach = _sum(send_rows, "reach")
+    send_rate = _ratio(paired_shares, paired_reach)
     conversion = _ratio(follows, visits)
     account = state.get("account_metrics") or {}
 
@@ -86,7 +98,7 @@ def audit(state: dict) -> dict:
         findings.append({"code": code, "claim": claim, "evidence": evidence, "confidence": confidence})
 
     n = len(measured)
-    sample = "low" if n < 10 else "medium" if n < 30 else "high"
+    sample = _sample_confidence(n)
 
     if n and shares == 0:
         reach_evidence = (f"sum of post reach {reach_total:,}" if reach_total is not None
@@ -94,20 +106,19 @@ def audit(state: dict) -> dict:
         add("nothing_sent",
             "No shares were recorded for the measured posts.",
             f"0 shares across {n} posts; {reach_evidence}", sample)
-    sent = [r for r in measured if (r.get("metrics") or {}).get("shares") and r["derived"]["sends_per_reach"]]
+    sent = [r for r in send_rows if r["metrics"]["shares"] > 0]
     if sent:
-        share_evidence = (f"{shares} sends across all {n} measured posts" if shares is not None
-                          else f"share total unknown across {n} measured posts")
         top = max(sent, key=lambda r: r["derived"]["sends_per_reach"])
         title = ((top.get("caption") or "").strip().splitlines() or [""])[0][:60]
         add("most_sent",
-            f"The post people send to others most is '{title}'. Sends are the strongest signal for reaching "
-            "people who do not follow, so this is the kind of post to make more of.",
+            f"'{title}' had the highest recorded send rate per reach.",
             f"{top['metrics']['shares']} sends from a reach of {top['derived']['reach']:,} "
-            f"({top['derived']['sends_per_reach']:.1%}); {share_evidence}", sample)
+            f"({top['derived']['sends_per_reach'] * 1000:.1f} per 1,000); "
+            f"{len(send_rows)} of {n} posts with views had both inputs",
+            _sample_confidence(len(send_rows)))
     if visits is not None and visits >= 100 and conversion is not None and conversion < 0.03:
         add("profile_not_converting",
-            "People reach the profile and leave without following. This is a profile problem, not a content problem.",
+            "The measured posts report few follows per recorded profile visit.",
             f"{follows} follows from {visits} profile visits ({conversion:.1%})", "medium" if visits < 1000 else "high")
     profile_shares = [r["derived"]["from_profile_share"] for r in measured
                       if r["derived"]["from_profile_share"] is not None]
@@ -154,6 +165,19 @@ def audit(state: dict) -> dict:
         "totals": {"profile_visits": visits, "follows": follows, "shares": shares, "saves": saves,
                    "reach": reach_total},
         "follows_per_profile_visit": conversion,
+        "profile_activity_sample": {
+            "posts": len(paired_profile_metrics),
+            "viewed_posts": n,
+            "profile_visits": _complete_sum(m["profile_visits"] for m in paired_profile_metrics),
+            "follows": _complete_sum(m["follows"] for m in paired_profile_metrics),
+        },
+        "send_rate_sample": {
+            "posts": len(send_rows),
+            "viewed_posts": n,
+            "shares": paired_shares,
+            "reach": paired_reach,
+            "shares_per_1000_reach": round(send_rate * 1000, 1) if send_rate is not None else None,
+        },
         "ranked_by_stranger_response": [brief(r) for r in ranked],
         "unranked": [brief(r) for r in measured if r["derived"]["stranger_response_per_1000"] is None],
         "findings": findings,

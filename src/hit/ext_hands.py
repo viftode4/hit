@@ -14,10 +14,10 @@ from pathlib import Path
 from . import api, media_provenance, store
 
 COMMANDS = {
-    "queue add": "Queue a local Reel and its caption for the owner's approval",
+    "queue add": "Queue a local Reel and its caption for Vlad's approval",
     "queue list": "List queued Reels and their approval state",
     "queue show": "Show one queued Reel",
-    "queue approve": "Record the owner's yes for the exact file and caption",
+    "queue approve": "Record Vlad's yes for the exact file and caption",
     "queue revoke": "Revoke a Reel's approval",
     "queue remove": "Remove a Reel from the queue without erasing its history",
     "publish": "Publish an approved Reel, or show its requests with --dry-run",
@@ -33,7 +33,7 @@ def register(sub, common, account) -> None:
             p.add_argument("--id", required=True)
         if action == "approve":
             p.add_argument("--said", required=True,
-                           help="the owner's own words approving this exact item, kept as the record of his yes")
+                           help="Vlad's own words approving this exact item, kept as the record of his yes")
         if action == "add":
             p.add_argument("--file", required=True)
             caption = p.add_mutually_exclusive_group(required=True)
@@ -227,7 +227,7 @@ def change(handle, item_id, action, said=None):
         fields = {}
         if action == "approve":
             if not (said or "").strip():
-                raise store.HitError("approval_required", "an approval needs the owner's own words (--said)")
+                raise store.HitError("approval_required", "an approval needs Vlad's own words (--said)")
             _unchanged(item, item)
             fields = {key: item[key] for key in ("file_sha256", "caption_sha256")}
             fields["said"] = said.strip()
@@ -322,7 +322,7 @@ def _publish(handle, item_id, dry_run, client, timeout, interval, sleep, clock):
             if item["removed"]:
                 raise store.HitError("queue_removed", "this queue item was removed")
             if not item["approved"]:
-                raise store.HitError("approval_required", "the owner's yes is required; use queue approve for this item")
+                raise store.HitError("approval_required", "Vlad's yes is required; use queue approve for this item")
             if item["publish_attempted"]:
                 raise store.HitError("publish_uncertain", "a publish was already attempted for this container; inspect Instagram before any new attempt")
             _unchanged(item, item["approved"])

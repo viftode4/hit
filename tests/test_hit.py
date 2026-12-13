@@ -15,36 +15,31 @@ CAPTURE = {
     "source": "test",
     "account_metrics": {"followers": 200, "reels": 0, "profile_visits_90d": 900},
     "posts": [
-        {"id": "3979704244727854803", "code": "A", "caption": "strong with strangers",
+        {"id": "3979704244727006662", "code": "A", "caption": "strong with strangers",
          "metrics": {"views": 4000, "views_nonfollower_pct": 75, "viewers": 1500, "interactions": 120,
                      "interactions_nonfollower_pct": 30, "likes": 100, "shares": 0, "saves": 0,
                      "from_profile": 2400, "profile_visits": 60, "follows": 1}},
-        {"id": "3955517952025350781", "code": "B", "caption": "followers only",
+        {"id": "3955517952023392885", "code": "B", "caption": "followers only",
          "metrics": {"views": 2000, "views_nonfollower_pct": 70, "viewers": 1000, "interactions": 60,
                      "interactions_nonfollower_pct": 5, "likes": 55, "shares": 0, "saves": 0,
                      "from_profile": 1600, "profile_visits": 50, "follows": 0}},
-        {"id": "3900560426375394444", "code": "C", "caption": "too old for views",
+        {"id": "3900560426375094962", "code": "C", "caption": "too old for views",
          "metrics": {"likes": 50, "comments": 5}},
     ],
 }
 
 
 class Workspace:
-    """A temporary HIT_HOME holding the demo capture."""
+    """Temporary account data and Graph state for each demo test."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.old = os.environ.get("HIT_HOME")
-        os.environ["HIT_HOME"] = self.tmp.name
-        self.addCleanup(self._restore)
+        self.enterContext(mock.patch.dict(os.environ, {
+            "HIT_HOME": self.tmp.name,
+            "HIT_GRAPH_STATE": os.path.join(self.tmp.name, "graph"),
+        }))
         store.ingest(CAPTURE)
-
-    def _restore(self):
-        if self.old is None:
-            os.environ.pop("HIT_HOME", None)
-        else:
-            os.environ["HIT_HOME"] = self.old
 
     def run_cli(self, *argv):
         out = io.StringIO()
@@ -74,7 +69,7 @@ class HitTest(Workspace, unittest.TestCase):
                 self.assertEqual(err.getvalue(), "")
 
     def test_posted_at_decodes_instagram_id(self):
-        self.assertTrue(store.posted_at_from_id("3979704244727854803").startswith("2026-09-05"))
+        self.assertTrue(store.posted_at_from_id("3979704244727006662").startswith("2026-09-05"))
         self.assertIsNone(store.posted_at_from_id("not-a-number"))
 
     def test_ingest_is_idempotent_for_same_capture(self):
@@ -155,6 +150,30 @@ class HitTest(Workspace, unittest.TestCase):
         finding = next(f for f in result["findings"] if f["code"] == "nothing_sent")
         self.assertIn("unknown", finding["evidence"])
 
+    def test_send_rate_uses_matched_reach_and_preserves_known_zero(self):
+        split = {"views": 20, "views_nonfollower_pct": 50,
+                 "interactions": 2, "interactions_nonfollower_pct": 50}
+        state = {"account": "demo", "posts": [
+            {"id": "zero", "caption": "Measured zero", "metrics": dict(split, shares=0, reach=10)},
+            {"id": "sent", "caption": "Measured sends", "metrics": dict(split, shares=2, reach=90)},
+            {"id": "unknown", "caption": "Missing sends", "metrics": dict(split, reach=80)},
+            {"id": "no_reach", "metrics": {"views": 20, "shares": 9}},
+            {"id": "zero_reach", "metrics": {"views": 20, "shares": 0, "reach": 0}},
+        ]}
+        result = analysis.audit(state)
+        self.assertEqual(result["send_rate_sample"], {
+            "posts": 2, "viewed_posts": 5, "shares": 2,
+            "reach": 100, "shares_per_1000_reach": 20.0,
+        })
+        ranking = next(f for f in result["findings"] if f["code"] == "most_sent")
+        self.assertIn("highest recorded send rate", ranking["claim"])
+        self.assertIn("2 of 5 posts", ranking["evidence"])
+        self.assertIn("2 sends, 100 summed post reach, 20.0/1k", cli.human_audit(result))
+
+        plan = cli.human_plan(boost.plan(state, 50, 5))
+        self.assertIn("0 sends (0.0/1k reach)  Measured zero", plan)
+        self.assertIn("- sends (-/1k reach)  Missing sends", plan)
+
     def test_boost_plan_holds_when_profile_does_not_convert(self):
         plan = boost.plan(store.load("demo"), budget=50, days=5)
         self.assertEqual(plan["verdict"], "fix_profile_first")
@@ -167,8 +186,32 @@ class HitTest(Workspace, unittest.TestCase):
         plan = boost.plan(store.load("demo"), 50, 5, {"cpm_low": 10, "cpm_high": 10})
         self.assertEqual(plan["forecast_at_current_conversion"]["impressions"], [5000, 5000])
 
+    def test_partial_profile_activity_keeps_unobserved_conversion_unknown(self):
+        state = {"account": "demo", "posts": [
+            {"id": "both", "metrics": {"views": 21, "profile_visits": 9, "follows": 0}},
+            {"id": "visits", "metrics": {"views": 100, "profile_visits": 900}},
+            {"id": "follows", "metrics": {"views": 15, "follows": 7}},
+        ]}
+        audit = analysis.audit(state)
+        self.assertEqual(audit["profile_activity_sample"], {
+            "posts": 1, "viewed_posts": 3, "profile_visits": 9, "follows": 0,
+        })
+        self.assertIsNone(audit["follows_per_profile_visit"])
+        self.assertIn("1 of 3 posts with views (9 visits, 0 credited follows)", cli.human_audit(audit))
+
+        plan = boost.plan(state, 50, 5)
+        self.assertFalse(plan["conversion"]["measured"])
+        self.assertEqual(plan["forecast_at_current_conversion"]["followers"], [None, None])
+        self.assertEqual(plan["forecast_at_current_conversion"]["profile_visits"], [21, 200])
+        self.assertIn("followers unknown", cli.human_plan(plan))
+
+        state["posts"] = state["posts"][:1]
+        self.assertEqual(boost.plan(state, 50, 5)["forecast_at_current_conversion"]["followers"], [None, None])
+        state["posts"][0]["metrics"]["profile_visits"] = 100
+        self.assertEqual(boost.plan(state, 50, 5)["forecast_at_current_conversion"]["followers"], [0.0, 0.0])
+
     def test_campaign_measures_real_costs(self):
-        started = boost.start("demo", "3979704244727854803", 50, 5, "profile_visits", followers=200)
+        started = boost.start("demo", "3979704244727006662", 50, 5, "profile_visits", followers=200)
         measured = boost.log("demo", started["campaign"], spend=20, impressions=4000, visits=40,
                              followers=205)["measured"]
         self.assertEqual(measured["cpm"], 5.0)
@@ -211,7 +254,7 @@ def fake_graph(path, params=None, opener=None):
             return {"data": [{"id": "g-reel", "shortcode": "DRnewReel01", "media_product_type": "REELS",
                               "timestamp": "2026-11-16T10:00:00+0000", "like_count": 9, "comments_count": 1}],
                     "paging": {"cursors": {"after": "end"}}}
-        return {"data": [{"id": "g-feed", "shortcode": api_code("3979704244727854803"),
+        return {"data": [{"id": "g-feed", "shortcode": api_code("3979704244727006662"),
                           "media_product_type": "FEED", "caption": "strong with strangers",
                           "timestamp": "2026-09-05T08:00:00+0000", "like_count": 101, "comments_count": 4}],
                 "paging": {"cursors": {"after": "page2"}, "next": "https://example.invalid/?access_token=SECRET"}}
@@ -240,7 +283,7 @@ def api_code(media_id):
 
 class SyncTest(Workspace, unittest.TestCase):
     def test_shortcode_round_trip(self):
-        self.assertEqual(api.media_id_from_code(api_code("3979704244727854803")), "3979704244727854803")
+        self.assertEqual(api.media_id_from_code(api_code("3979704244727006662")), "3979704244727006662")
 
     def test_token_travels_in_a_header_not_the_url(self):
         seen = {}
@@ -271,7 +314,7 @@ class SyncTest(Workspace, unittest.TestCase):
         self.assertEqual(body["data"]["warnings"], ["DRnewReel01: no reposts"])
 
         state = store.load("demo")
-        feed = next(p for p in state["posts"] if p["code"] == api_code("3979704244727854803"))
+        feed = next(p for p in state["posts"] if p["code"] == api_code("3979704244727006662"))
         self.assertEqual(feed["graph_id"], "g-feed")
         self.assertEqual(feed["metrics"]["views"], 4400)                 # fresh, from the API
         self.assertEqual(feed["metrics"]["views_nonfollower_pct"], 75)   # kept, from the dashboard
