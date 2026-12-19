@@ -200,6 +200,15 @@ research/swipe/                     reels and Shorts collected for study
 
 Files are append-only text, so they diff and sync through git.
 
+## For agents
+
+Every command prints one JSON object. Success is
+`{"protocol_version": 1, "ok": true, "command": ..., "data": ...}`; failure is
+the same envelope with `"ok": false` and an `error` with `code` and `message`.
+Run `hit schema` for every command, its options and its output fields, and
+`hit doctor` to see what is installed locally. `hit sync --check` reads the
+account and records nothing.
+
 ## Commands
 
 | | Command | What it does |
