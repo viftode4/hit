@@ -12,6 +12,24 @@ hit schema                    # every command
 hit doctor --human            # local production tools and exact setup commands
 ```
 
+### What it prints
+
+Real output from a 6-second test clip (640x360, not yet a Reel):
+
+```
+$ hit check clip.mp4 --human
+FAIL  clip.mp4
+  640x360  24.0 fps  6.0 seconds  0.09 MB
+  FAIL  faststart
+  ! 9:16 is recommended; this video's aspect ratio differs
+
+$ hit render clip.mp4 --out reel.mp4 --text "hello"
+$ hit check reel.mp4 --human
+PASS  reel.mp4
+  1080x1920  30.0 fps  6.0 seconds  0.49 MB
+  pass  faststart
+```
+
 ### Try it in a minute, no account needed
 
 With `ffmpeg` and `ffprobe` on PATH, use your own `clip.mp4` or
