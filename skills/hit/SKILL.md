@@ -26,4 +26,4 @@ Success is `{"protocol_version": 1, "ok": true, "command": ..., "data": ...}`. F
 
 ## Publishing
 
-Nothing is published without the owner's approval. `hit queue add` stages a Reel, `hit queue approve` records the owner's yes for that exact file and caption, and `hit publish --dry-run` shows what would be sent. Do not approve a Reel on the owner's behalf.
+Nothing is published without the owner's approval. `hit queue add` stages an item. `hit queue approve --id ID --said "..."` records the owner's own words for that exact file and caption; the owner must supply them. `hit publish --account ACCOUNT --id ID --dry-run` shows what would be sent, and `hit publish` without `--dry-run` sends it. Never write the `--said` words yourself.
