@@ -7,6 +7,9 @@ owner approved. It is Python standard library
 only, one JSON object per command, `--human` for a readable view.
 
 ```sh
+# run once without installing (no clone needed)
+uv tool run --from git+https://github.com/viftode4/hit hit --help
+# or install from a clone
 uv tool install .
 hit schema                    # every command
 hit doctor --human            # local production tools and exact setup commands
