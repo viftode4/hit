@@ -6,6 +6,25 @@ looks at what works for others, prepares video, and publishes only what its
 owner approved. It is Python standard library
 only, one JSON object per command, `--human` for a readable view.
 
+## What it prints
+
+A landscape test clip fails the Reel check; the rendered file passes
+(real output, `--human`, FFmpeg 9.0.2, commit 1175a32):
+
+```text
+$ hit check clip.mp4 --human
+FAIL  clip.mp4
+  640x360  25.0 fps  4.0 seconds  0.07 MB
+  FAIL  faststart
+  !     9:16 is recommended; this video's aspect ratio differs
+
+$ hit render clip.mp4 --out reel.mp4 --text "hello"
+$ hit check reel.mp4 --human
+PASS  reel.mp4
+  1080x1920  30.0 fps  4.0 seconds  0.32 MB
+  pass  video_codec, frame_rate, width, audio_codec, duration, file_size, faststart
+```
+
 ```sh
 uv tool install .
 hit schema                    # every command
