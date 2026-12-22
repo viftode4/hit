@@ -7,6 +7,7 @@ owner approved. It is Python standard library
 only, one JSON object per command, `--human` for a readable view.
 
 ```sh
+git clone https://github.com/viftode4/hit && cd hit   # needs git and uv (https://docs.astral.sh/uv/)
 uv tool install .
 hit schema                    # every command
 hit doctor --human            # local production tools and exact setup commands
