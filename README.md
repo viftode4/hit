@@ -6,8 +6,11 @@ looks at what works for others, prepares video, and publishes only what its
 owner approved. It is Python standard library
 only, one JSON object per command, `--human` for a readable view.
 
+Needs Python 3.11 or newer, [uv](https://docs.astral.sh/uv/), and `ffmpeg` with
+`ffprobe` on PATH (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu).
+
 ```sh
-uv tool install git+https://github.com/viftode4/hit   # or, from a clone: uv tool install .
+uv tool install git+https://github.com/viftode4/hit@v0.1.0   # pinned release; or, from a clone: uv tool install .
 hit schema                    # every command
 hit doctor --human            # local production tools and exact setup commands
 ```
